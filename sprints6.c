@@ -53,7 +53,7 @@ int main(void)
 
     while (total < MAX_AMOSTRAS)
     {
-        printf("Insira os dados no formato [sensor instante valor]: ");
+        printf("Insira os dados no formato [sensor instante valor], para terminar insira FIM: ");
 
         if (fgets(valores, sizeof(valores), stdin) == NULL)
         {
