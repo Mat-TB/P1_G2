@@ -92,7 +92,7 @@ int main(void)
             printf("Foram colocados demasiados dados...\n");
             continue;
         }
-
+        
         // Validar sensor
         sensor = validar_sensor(item[0]);
 
@@ -196,11 +196,11 @@ int validar_sensor(char *nome)
 int valida_instante(char *instante)
 {
     char *fim;
-    long inst = strtol(instante, &fim, 10);
+    int inst = strtol(instante, &fim, 10);
 
-    if (*fim != '\0' || fim == instante || inst < 0 || inst > 2147483647)
+    if (*fim != '\0' || fim == instante || inst < 0 )
     {
-        printf("Instante não reconhecido. Deverá ser um inteiro não negativo.\n");
+        printf("Instante não reconhecido.\n");
         return -1;
     }
 
@@ -212,7 +212,7 @@ int valida_instante(char *instante)
 int valida_temperatura(char *temperatura)
 {
     char *fim;
-    long valor = strtol(temperatura, &fim, 10);
+    int valor = strtol(temperatura, &fim, 10);
 
     if (*fim != '\0' || fim == temperatura ||
         valor < 0 || valor > 1023)
@@ -318,6 +318,7 @@ double calcular_media(double temperatura[], int contadores)
 
     return med;
 }
+      
         
       
     
