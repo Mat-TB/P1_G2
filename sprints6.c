@@ -132,14 +132,31 @@ int main(void)
         temperatura[sensor][contadoreses[sensor]] =
             temperatura_convertida;
 
-        contadoreses[sensor]++;
-
         // Guardar informação da leitura
         sensores_lidos[total] = sensor;
         instantes[total] = instante;
         valores_lidos[total] = valor;
         temperatura_lidas[total] = temperatura_convertida;
 
+        //Recusa valores repetidos
+        int repetido = 0;
+
+        for (int i = 0; i < total; i++){
+            if (sensor == sensores_lidos[i] && 
+                instante == instantes[i] && 
+                valor == valores_lidos[i]){
+
+                printf("Linha repetida!\n");
+                repetido = 1;
+                break;
+            }
+        }
+        
+        if (repetido == 1){
+            continue;
+        }
+
+        contadoreses[sensor]++;
         total++;
     }
 
