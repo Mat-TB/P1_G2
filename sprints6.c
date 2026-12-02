@@ -204,7 +204,7 @@ int valida_instante(char *instante)
         return -1;
     }
 
-    return (int)inst;
+    return inst;
 }
 
 
