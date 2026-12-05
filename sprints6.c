@@ -24,7 +24,7 @@ double calcular_minimo(double temperatura[], int contadores);
 double calcular_maximo(double temperatura[], int contadores);
 
 void imprime_dados(int contadores, double max, double min,
-                   double media, double dv, int instante);
+                   double media, double dv);
 
 int main(void)
 {
@@ -184,7 +184,7 @@ int main(void)
             media = calcular_media(temperatura[i], contadoreses[i]);
             dv = calcular_dv(temperatura[i], contadoreses[i]);
 
-            imprime_dados(contadoreses[i], max, min, media, dv, instantes[i]);
+            imprime_dados(contadoreses[i], max, min, media, dv);
         }
     }
 
@@ -256,11 +256,11 @@ double converter(double temperatura, int sensor)
 
 // Imprimir estatísticas
 void imprime_dados(int contadores, double max, double min,
-                   double media, double dv, int instante)
+                   double media, double dv)
 {
     printf("Nº de valores lidos: %d\n", contadores);
-    printf("Temperatura máxima, ocorrido no intervalo %d: %.2f ºC\n", instante, max);
-    printf("Temperatura mínima, ocorrido no intervalo %d: %.2f ºC\n", instante, min);
+    printf("Temperatura máxima, ocorrido no intervalo %d: %.2f ºC\n", max);
+    printf("Temperatura mínima, ocorrido no intervalo %d: %.2f ºC\n", min);
     printf("Temperatura média: %.2f ºC\n", media);
     printf("Desvio-padrão: %.2f\n", dv);
 }
