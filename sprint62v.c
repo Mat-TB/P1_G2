@@ -292,7 +292,8 @@ double calcular_dv(double temperatura[], int contadores)
 void imprime_dados(int contadores, double max, double min, double media, double dv, int instante_min, int instante_max)
 {
     printf("Nº de valores lidos: %d\n", contadores);
-    printf("Temperatura máxima, ocorrido no intervalo %d: %.2f ºC\n", instante_max, max);                     printf("Temperatura mínima, ocorrido no intervalo %d: %.2f ºC\n", instante_min, min);
+    printf("Temperatura máxima, ocorrido no intervalo %d: %.2f ºC\n", instante_max, max);                     
+    printf("Temperatura mínima, ocorrido no intervalo %d: %.2f ºC\n", instante_min, min);
     printf("Temperatura média: %.2f ºC\n", media);
     printf("Desvio-padrão: %.2f\n", dv);
  }
