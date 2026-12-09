@@ -363,7 +363,7 @@ int validacao( char *item[], int numero_dados, int *sensor, int *instante, int *
         else if (numero_dados > 3)
         {
             printf("Foram colocados demasiados dados...\n");
-            return 0;;
+            return 0;
         }
 
         // validar sensor
