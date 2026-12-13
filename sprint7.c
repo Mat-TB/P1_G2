@@ -1,4 +1,3 @@
-
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -83,9 +82,13 @@ int main(void)
             continue;
         }
 
-        // Verifica se o utilizador escreveu FIM 
+        // Verifica se o utilizador escreveu FIM e se o escreveu logo no primeiro registo de valores
         if (numero_dados == 1 && fim(item[0]) == 0)
         {
+            if (total == 0)
+            {
+                return 0;
+            }
             break;
         }
 
@@ -153,7 +156,7 @@ int fim(char *dados)
 {
     if (dados != NULL && strcmp(dados, "FIM") == 0)
     {
-        printf("recolha de dados terminada\n");
+        printf("\nRecolha de dados terminada.\n");
         return 0;
     }
 
@@ -164,7 +167,7 @@ int fim(char *dados)
 int recolha(char valores[], char *item[])
 {
     int i = 0;
-    char *token = strtok(valores, " ");
+    char *token = strtok(valores, " \t\r\n");
 
     while (token != NULL)
     {
@@ -174,7 +177,7 @@ int recolha(char valores[], char *item[])
         }
 
         i++;
-        token = strtok(NULL, " ");
+        token = strtok(NULL, " \t\r\n");
     }
 
     return i;
@@ -198,21 +201,21 @@ int validar_sensor(char *nome)
 int valida_instante(char *instante)
 {
     char *fim;
-    int inst = strtol(instante, &fim, 10);
+    long inst = strtol(instante, &fim, 10);
 
-    if (*fim != '\0' || fim == instante || inst < 0 )
+    if (*fim != '\0' || fim == instante || inst < 0 || inst > 2147483647L)
     {
         return -1;
     }
 
-    return inst;
+    return (int)inst;
 }
 
 // Valida o valor dado pelo utilizador primeiro convertendo-o de string para numero
 int valida_temperatura(char *temperatura)
 {
     char *fim;
-    int valor = strtol(temperatura, &fim, 10);
+    long valor = strtol(temperatura, &fim, 10);
 
     if (*fim != '\0' || fim == temperatura || valor < 0 || valor > 1023)
     {
@@ -276,8 +279,8 @@ double calcular_dv(double temperatura[], int contadores)
         somadequadrados += temperatura[i] * temperatura[i];
     }
 
-   desviopadrao = sqrt(somadequadrados / contadores - media * media);
-   return desviopadrao;
+    desviopadrao = sqrt(somadequadrados / contadores - media * media);
+    return desviopadrao;
 }
 
 // Calcula qual foi a temperatura minima
@@ -433,6 +436,9 @@ int validacao(char *item[], int numero_dados, int *id, int *instante, int *valor
     {
         printf("Valor fora da gama do sensor.\n");
         return 0;
+    }
+    else{
+        printf("%.2f\n", temperatura_convertida);
     }
 
     return 1;
