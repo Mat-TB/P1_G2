@@ -167,7 +167,7 @@ int fim(char *dados)
 int recolha(char valores[], char *item[])
 {
     int i = 0;
-    char *token = strtok(valores, " \t\r\n");
+    char *token = strtok(valores, " ");
 
     while (token != NULL)
     {
@@ -177,7 +177,7 @@ int recolha(char valores[], char *item[])
         }
 
         i++;
-        token = strtok(NULL, " \t\r\n");
+        token = strtok(NULL, " ");
     }
 
     return i;
@@ -201,21 +201,21 @@ int validar_sensor(char *nome)
 int valida_instante(char *instante)
 {
     char *fim;
-    long inst = strtol(instante, &fim, 10);
+    int inst = strtol(instante, &fim, 10);
 
-    if (*fim != '\0' || fim == instante || inst < 0 || inst > 2147483647L)
+    if (*fim != '\0' || fim == instante || inst < 0)
     {
         return -1;
     }
 
-    return (int)inst;
+    return inst;
 }
 
 // Valida o valor dado pelo utilizador primeiro convertendo-o de string para numero
 int valida_temperatura(char *temperatura)
 {
     char *fim;
-    long valor = strtol(temperatura, &fim, 10);
+    int valor = strtol(temperatura, &fim, 10);
 
     if (*fim != '\0' || fim == temperatura || valor < 0 || valor > 1023)
     {
