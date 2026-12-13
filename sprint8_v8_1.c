@@ -3,15 +3,15 @@
 #include <stdlib.h>
 #include <math.h>
 
-/* Constantes do programa */
+// Constantes do programa
 #define TIPOS_SENSOR 10
 #define MAX_LEITURAS 20
 #define MAX_AMOSTRAS 30
+#define MAX_CAMPOS 5
 
-/* ----------------------------------
-             ESTRUTURAS
-------------------------------------*/
-
+// ----------------------------------
+//             ESTRUTURAS
+//------------------------------------
 struct leitura
 {
     int id;
@@ -20,7 +20,7 @@ struct leitura
     double temperatura;
 };
 
-struct cat_sensor
+struct caract_sensor
 {
     char *nome_sensor;
     int ganho;
@@ -29,8 +29,7 @@ struct cat_sensor
     int temperatura_max;
 };
 
-/* Coleção dos sensores conhecidos */
-struct cat_sensor sensor[TIPOS_SENSOR];
+struct caract_sensor sensor[TIPOS_SENSOR];
 
 int numero_sensores = 0;
 
@@ -41,8 +40,10 @@ int instante_sensor[TIPOS_SENSOR][MAX_LEITURAS];
 int contadoreses[TIPOS_SENSOR] = {0};
 char *item[TIPOS_SENSOR];
 
-/* Declaração das funções */
+// Declaração das funções 
 int ler_configuracao(void);
+int converter_valores(char *campos[], long valores[]);
+void libertar_sensores(void);
 int leituras(char valores[]);
 int fim(char *dados);
 int recolha(char valores[], char *item[]);
@@ -50,7 +51,7 @@ int validar_sensor(char *nome);
 int valida_instante(char *instante);
 int valida_temperatura(char *temperatura);
 int repetir(int id, int instante, int valor, int total);
-double converter(double valor, const struct cat_sensor *sensor);
+double converter(double valor, const struct caract_sensor *sensor);
 double calcular_media(double temperatura[], int contadores);
 double calcular_dv(double temperatura[], int contadores);
 double calcular_minimo(double temperatura[], int contadores);
@@ -60,52 +61,69 @@ void imprime_estatistica(int id);
 void imprime_registos(int total);
 int validacao(char *item[], int numero_dados, int *id, int *instante, int *valor);
 
-
 int main(void)
 {
     char valores[100];
     int total = 0;
+    int leituras_validas = 0;
 
-    /* Carregar os sensores do ficheiro */
+    // Carrega os sensores do ficheiro
     if (ler_configuracao() == 0)
     {
         return 1;
     }
 
-    while (total < MAX_AMOSTRAS)
+    while (leituras_validas < MAX_LEITURAS && total < MAX_AMOSTRAS)
     {
-        /* Ler uma linha */
+        // Lê uma linha
         if (leituras(valores) == 0)
         {
             break;
         }
 
-        /* Separar os elementos da linha */
+        // Separa os elementos da linha 
         int numero_dados = recolha(valores, item);
 
-        /* Ignorar linhas vazias */
+        // Ignora linhas vazias 
         if (numero_dados == 0)
         {
             continue;
         }
 
-        /* Verificar se o utilizador escreveu FIM */
+        // Verifica se o utilizador escreveu FIM e se o escreveu logo no primeiro registo de valores
         if (numero_dados == 1 && fim(item[0]) == 0)
         {
+            if (total == 0)
+            {
+                libertar_sensores();
+                return 0;
+            }
             break;
         }
 
-        /* Verificar se os dados são válidos */
-        if (validacao(item, numero_dados,
-                      &registos[total].id,
-                      &registos[total].instante,
-                      &registos[total].valor) == 0)
+
+        // Verifica se os dados recebidos são válidos
+        // Se retorna 1 é válida, se retornar 2 está fora da gama ou seja conta para o limite),
+        // se retornar 0 o sensor ou a linha são inválidos e não contam
+        int estado = validacao(item, numero_dados,
+                               &registos[total].id,
+                               &registos[total].instante,
+                               &registos[total].valor);
+
+        if (estado == 0)
         {
             continue;
         }
 
-        /* Verificar se a leitura está repetida */
-        if (repetir(registos[total].id, registos[total].instante,registos[total].valor, total) == 1)
+        if (estado == 2)
+        {
+            leituras_validas++;
+            continue; //tem de quebrar aqui porque se o valor está fora da gama não podemos fazer contas com ele
+        }
+
+
+        // Verifica se a leitura feita é repetida
+        if (repetir(registos[total].id, registos[total].instante, registos[total].valor, total) == 1)
         {
             printf("Linha repetida!\n");
             continue;
@@ -113,7 +131,7 @@ int main(void)
 
         registos[total].temperatura = converter(registos[total].valor, &sensor[registos[total].id]);
 
-        /* Guardar a temperatura na posição do sensor */
+        // Guarda a temperatura na posição do sensor 
         int posicao = contadoreses[registos[total].id];
 
         temperatura[registos[total].id][posicao] = registos[total].temperatura;
@@ -121,6 +139,7 @@ int main(void)
         instante_sensor[registos[total].id][posicao] = registos[total].instante;
 
         contadoreses[registos[total].id]++;
+        leituras_validas++;
         total++;
     }
 
@@ -134,46 +153,70 @@ int main(void)
     return 0;
 }
 
+//--------------------------------------------------------------
+//                         Funções
+//---------------------------------------------------------------
 
-/*--------------------------------------------------------------
-                          Funções
----------------------------------------------------------------*/
-
-/* LER CONFIGURAÇÃO DOS SENSORES */
+// LER CONFIGURAÇÃO DOS SENSORES
 int ler_configuracao(void)
 {
-    FILE *f;
     char linha[200];
-    char *campos[5];
+    char *campos[MAX_CAMPOS];
     char *token;
-    char *fim_numero;
-    long numero;
     int numero_campos;
 
-    f = fopen("sensores.csv", "r");
+    FILE *f = fopen("sensores.csv", "r");
 
+    // Caso o ficheiro nao exista dá erro
     if (f == NULL)
     {
-        printf("Não foi possível abrir o ficheiro sensores.csv.\n");
+        fprintf(stderr, "Não foi possível abrir o ficheiro sensores.csv .\n");
         return 0;
     }
 
+
+    // Verifica a primeira linha do ficheiro (cabeçalho)
+    if (fgets(linha, sizeof(linha), f) == NULL)
+    {
+        fprintf(stderr, "Ficheiro sensores.csv vazio.\n");
+        fclose(f);
+        return 0;
+    }
+
+    linha[strcspn(linha, "\n")] = '\0';
+
+    if (strcmp(linha, "Nome,ganho,desvio,tMin,tMax") != 0)
+    {
+        fprintf(stderr, "Cabeçalho inválido no ficheiro sensores.csv.\n");
+        fclose(f);
+        return 0;
+    }
+
+
     while (fgets(linha, sizeof(linha), f) != NULL)
     {
-        /* Retirar o ENTER do fim da linha */
+        // Substitui o enter, \n, do fim da linha por um \0
         linha[strcspn(linha, "\n")] = '\0';
 
-        /* Ignorar linhas vazias */
+        // Ignora linhas vazias
         if (linha[0] == '\0')
         {
             continue;
         }
 
-        /* Separar os campos pelo separador vírgula */
+
+        // Ignora sensores para além do décimo
+        if (numero_sensores >= TIPOS_SENSOR)
+        {
+            continue;
+        }
+
+
+        // Separa os diferentes campos por uma vírgula
         numero_campos = 0;
         token = strtok(linha, ",");
 
-        while (token != NULL && numero_campos < 5)
+        while (token != NULL && numero_campos < MAX_CAMPOS)
         {
             campos[numero_campos] = token;
             numero_campos++;
@@ -181,105 +224,53 @@ int ler_configuracao(void)
             token = strtok(NULL, ",");
         }
 
-        /* Verificar se existem exatamente cinco campos */
-        if (numero_campos != 5)
+        // Verifica se existem exatamente cinco campos (retorna 0 se tiver menos ou mais do que 5)
+        if (numero_campos != MAX_CAMPOS || token != NULL)
         {
-            printf("Linha inválida no ficheiro de sensores.\n");
-            fclose(f);
-            return 0;
+            fprintf(stderr, "Linha inválida no ficheiro de sensores.\n");
+            continue;
         }
 
-        /* Verificar se existem campos adicionais */
-        if (token != NULL)
+        // Verifica se o nome do sensor está vazio 
+        if (campos[0][0] == '\0') //utiliza-se aqui um array bidimensional para aceder ao primeiro caracter do primeiro campo 
         {
-            printf("Linha inválida no ficheiro de sensores.\n");
-            fclose(f);
-            return 0;
+            fprintf(stderr, "Nome do sensor inválido.\n");
+            continue;
         }
 
-        /* Verificar se o nome do sensor está vazio */
-        if (campos[0][0] == '\0')
+
+        long valores[4]; // Guarda os valores convertidos dos diferentes campos
+
+        if (converter_valores(campos, valores) == 0)
         {
-            printf("Nome do sensor inválido.\n");
-            fclose(f);
-            return 0;
+            continue;
         }
 
-                /* Verificar se ainda existe espaço para sensores */
-        if (numero_sensores >= TIPOS_SENSOR)
+        // Verificar se a temperatura mínima é inferior ou igual à máxima
+        if (valores[2] > valores[3])
         {
-            printf("Foi ultrapassado o limite de sensores.\n");
-            fclose(f);
-            return 0;
+            fprintf(stderr, "Intervalo de temperaturas inválido.\n");
+            continue;
         }
 
-        /* Converter o ganho */
-        numero = strtol(campos[1], &fim_numero, 10);
 
-        if (fim_numero == campos[1] || *fim_numero != '\0')
+        // Guardar o nome do sensor
+        char *nome_copia = malloc(strlen(campos[0]) + 1);
+
+        if (nome_copia == NULL)
         {
-            printf("Ganho inválido no ficheiro.\n");
-            fclose(f);
-            return 0;
-        }
-        int numero;
-        sensor[numero_sensores].ganho = numero;
-
-        /* Converter o desvio */
-        numero = strtol(campos[2], &fim_numero, 10);
-
-        if (fim_numero == campos[2] || *fim_numero != '\0')
-        {
-            printf("Desvio inválido no ficheiro.\n");
-            fclose(f);
-            return 0;
+            fprintf(stderr, "Não foi possível reservar memória para o nome do sensor.\n");
+            continue;
         }
 
-        sensor[numero_sensores].desvio = numero;
+        strcpy(nome_copia, campos[0]);
 
-        /* Converter a temperatura mínima */
-        numero = strtol(campos[3], &fim_numero, 10);
 
-        if (fim_numero == campos[3] || *fim_numero != '\0')
-        {
-            printf("Temperatura mínima inválida no ficheiro.\n");
-            fclose(f);
-            return 0;
-        }
-
-        sensor[numero_sensores].temperatura_min = numero;
-
-        /* Converter a temperatura máxima */
-        numero = strtol(campos[4], &fim_numero, 10);
-
-        if (fim_numero == campos[4] || *fim_numero != '\0')
-        {
-            printf("Temperatura máxima inválida no ficheiro.\n");
-            fclose(f);
-            return 0;
-        }
-        sensor[numero_sensores].temperatura_max = numero;
-
-        /* Verificar se a temperatura mínima é inferior à máxima */
-        if (sensor[numero_sensores].temperatura_min >
-            sensor[numero_sensores].temperatura_max)
-        {
-            printf("Intervalo de temperaturas inválido.\n");
-            fclose(f);
-            return 0;
-        }
-
-        /* Guardar o nome do sensor */
-        sensor[numero_sensores].nome_sensor = malloc(strlen(campos[0]) + 1);
-
-        if (sensor[numero_sensores].nome_sensor == NULL)
-        {
-            printf("Não foi possível reservar memória para o nome do sensor.\n");
-            fclose(f);
-            return 0;
-        }
-
-        strcpy(sensor[numero_sensores].nome_sensor, campos[0]);
+        sensor[numero_sensores].nome_sensor = nome_copia;
+        sensor[numero_sensores].ganho = (int)valores[0];
+        sensor[numero_sensores].desvio = (int)valores[1];
+        sensor[numero_sensores].temperatura_min = (int)valores[2];
+        sensor[numero_sensores].temperatura_max = (int)valores[3];
 
         numero_sensores++;
     }
@@ -288,7 +279,7 @@ int ler_configuracao(void)
 
     if (numero_sensores == 0)
     {
-        printf("O ficheiro não contém sensores.\n");
+        fprintf(stderr, "O ficheiro não contém sensores.\n");
         return 0;
     }
 
@@ -296,7 +287,40 @@ int ler_configuracao(void)
 }
 
 
-/* LER UMA LINHA */
+// Converte os campos numéricos para long e valida cada um deles
+int converter_valores(char *campos[], long valores[])
+{
+    char *fim_numero;
+
+    for (int i = 1; i < MAX_CAMPOS; i++)
+    {
+        valores[i - 1] = strtol(campos[i], &fim_numero, 10);
+
+        if (fim_numero == campos[i] || *fim_numero != '\0')
+        {
+            if (i == 1) { fprintf(stderr, "Ganho inválido no ficheiro.\n");}
+            if (i == 2) { fprintf(stderr, "Desvio inválido no ficheiro.\n");}
+            if (i == 3) { fprintf(stderr, "Temperatura mínima inválida no ficheiro.\n");}
+            if (i == 4) { fprintf(stderr, "Temperatura máxima inválida no ficheiro.\n");}
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+// Liberta a memória dos nomes dos sensores (isto usa-se por causa do malloc)
+void libertar_sensores(void)
+{
+    for (int i = 0; i < numero_sensores; i++)
+    {
+        free(sensor[i].nome_sensor);
+        sensor[i].nome_sensor = NULL;
+    }
+}
+
+
+// Recebe os valores dados pelo utilizador
 int leituras(char valores[])
 {
     printf("Insira os dados no formato [sensor instante valor]: ");
@@ -312,20 +336,19 @@ int leituras(char valores[])
 }
 
 
-/* VERIFICAR FIM */
+// Verifica se o utilizador escreveu FIM para acabar de introduzir dados
 int fim(char *dados)
 {
     if (dados != NULL && strcmp(dados, "FIM") == 0)
     {
-        printf("recolha de dados terminada\n");
+        printf("\nRecolha de dados terminada.\n");
         return 0;
     }
 
     return 1;
 }
 
-
-/* SEPARAR ELEMENTOS DA LINHA */
+// Separa os diferentes elementos da linha 
 int recolha(char valores[], char *item[])
 {
     int i = 0;
@@ -345,8 +368,7 @@ int recolha(char valores[], char *item[])
     return i;
 }
 
-
-/* VALIDAR SENSOR: devolve a posição ou -1 se não encontrar */
+// Valida se o sensor existe: devolve a posição ou -1 se não encontrar
 int validar_sensor(char *nome)
 {
     for (int i = 0; i < numero_sensores; i++)
@@ -360,8 +382,7 @@ int validar_sensor(char *nome)
     return -1;
 }
 
-
-/* VALIDAR INSTANTE: devolve o instante ou -1 se for inválido */
+// Valida o instante: devolve o instante ou -1 se for inválido 
 int valida_instante(char *instante)
 {
     char *fim;
@@ -375,8 +396,7 @@ int valida_instante(char *instante)
     return inst;
 }
 
-
-/* VALIDAR VALOR BRUTO DO SENSOR */
+// Valida o valor dado pelo utilizador primeiro convertendo-o de string para numero
 int valida_temperatura(char *temperatura)
 {
     char *fim;
@@ -390,8 +410,7 @@ int valida_temperatura(char *temperatura)
     return 1;
 }
 
-
-/* VERIFICAR SE A LEITURA ESTÁ REPETIDA */
+// Verifica se a leitura dada já foi dada, ou seja, se é repetida
 int repetir(int id, int instante, int valor, int total)
 {
     for (int i = 0; i < total; i++)
@@ -407,19 +426,16 @@ int repetir(int id, int instante, int valor, int total)
     return 0;
 }
 
-
-/* CONVERTER TEMPERATURA: recebe a ficha do sensor */
-double converter(double valor, const struct cat_sensor *sensor)
+//Converte o valor dado pelo utilizador em temperatura
+double converter(double valor, const struct caract_sensor *sensor)
 {
     double temp;
 
     temp = (double)sensor->ganho * valor / 1023 + sensor->desvio;
-
     return temp;
 }
 
-
-/* CALCULAR MEDIA */
+// Calcula a media das temperaturas
 double calcular_media(double temperatura[], int contadores)
 {
     double med = 0;
@@ -431,12 +447,10 @@ double calcular_media(double temperatura[], int contadores)
     }
 
     med = soma / contadores;
-
     return med;
 }
 
-
-/* CALCULAR DESVIO-PADRÃO */
+// Calcula o desvio padrao
 double calcular_dv(double temperatura[], int contadores)
 {
     double somadequadrados = 0;
@@ -451,12 +465,10 @@ double calcular_dv(double temperatura[], int contadores)
     }
 
     desviopadrao = sqrt(somadequadrados / contadores - media * media);
-
     return desviopadrao;
 }
 
-
-/* CALCULAR MINIMO */
+// Calcula qual foi a temperatura minima
 double calcular_minimo(double temperatura[], int contadores)
 {
     double min = temperatura[0];
@@ -472,8 +484,7 @@ double calcular_minimo(double temperatura[], int contadores)
     return min;
 }
 
-
-/* CALCULAR MÁXIMO */
+// Calcula qual foi a temperatura maxima
 double calcular_maximo(double temperatura[], int contadores)
 {
     double max = temperatura[0];
@@ -489,20 +500,17 @@ double calcular_maximo(double temperatura[], int contadores)
     return max;
 }
 
-
-/* IMPRIMIR ESTATÍSTICA */
-void imprime_dados(int contadores, double max, double min,
-                   double media, double dv, int instante_min, int instante_max)
+// Imprime a lista da estatística
+void imprime_dados(int contadores, double max, double min, double media, double dv, int instante_min, int instante_max)
 {
     printf("Nº de valores lidos: %d\n", contadores);
-    printf("Temperatura máxima, ocorrido no intervalo %d: %.2f ºC\n",instante_max, max);
-    printf("Temperatura mínima, ocorrido no intervalo %d: %.2f ºC\n",instante_min, min);
+    printf("Temperatura máxima, ocorrido no intervalo %d: %.2f ºC\n", instante_max, max);
+    printf("Temperatura mínima, ocorrido no intervalo %d: %.2f ºC\n", instante_min, min);
     printf("Temperatura média: %.2f ºC\n", media);
     printf("Desvio-padrão: %.2f\n", dv);
 }
 
-
-/* IMPRIMIR ESTATÍSTICA DE UM SENSOR */
+// Imprime a estatistica de cada sensor em separado
 void imprime_estatistica(int id)
 {
     if (contadoreses[id] > 0)
@@ -536,12 +544,11 @@ void imprime_estatistica(int id)
             }
         }
 
-        imprime_dados(contadoreses[id], max, min, media, dv,instante_min, instante_max);
+        imprime_dados(contadoreses[id], max, min, media, dv, instante_min, instante_max);
     }
 }
 
-
-/* IMPRIMIR TODAS AS LEITURAS */
+// Imprime todas as leituras efetuadas independentemente do sensor
 void imprime_registos(int total)
 {
     printf("\nLeituras Registadas (Sensor instante: Valor -> Temperatura):\n\n");
@@ -556,12 +563,19 @@ void imprime_registos(int total)
     }
 }
 
-
-/* VALIDAR TODOS OS DADOS */
-int validacao(char *item[], int numero_dados,
-              int *id, int *instante, int *valor)
+// valida vários dados diferentes
+int validacao(char *item[], int numero_dados, int *id, int *instante, int *valor)
 {
-    /* Verificar número de argumentos */
+    // Valida o sensor chamando a funcao validar_sensor
+    *id = validar_sensor(item[0]);
+
+    if (*id == -1)
+    {
+        printf("Sensor desconhecido ou inválido. Deverá ser TEMP1, TEMP2 ou TEMP3.\n");
+        return 0;
+    }
+
+    // Verifica o número de argumentos dados
     if (numero_dados < 3)
     {
         printf("Foram colocados dados insuficientes...\n");
@@ -574,23 +588,7 @@ int validacao(char *item[], int numero_dados,
         return 0;
     }
 
-    /* Validar sensor */
-    *id = validar_sensor(item[0]);
-
-    if (*id == -1)
-    {
-        printf("Sensor desconhecido ou inválido.\n");
-        return 0;
-    }
-
-    /* Verificar limite de leituras */
-    if (contadoreses[*id] >= MAX_LEITURAS)
-    {
-        printf("Limite de leituras atingido para este sensor!\n");
-        return 0;
-    }
-
-    /* Validar instante */
+    // Validar o instante dado pelo utilizador
     *instante = valida_instante(item[1]);
 
     if (*instante == -1)
@@ -599,23 +597,34 @@ int validacao(char *item[], int numero_dados,
         return 0;
     }
 
-    /* Validar valor bruto do sensor */
+    // Valida o valor dado pelo utilizador do sensor
     if (valida_temperatura(item[2]) == 0)
     {
         printf("Valor rejeitado! Deve ser um inteiro entre 0 e 1023.\n");
         return 0;
     }
 
+    // Verifica o limite de leituras que é possivel dar para cada sensor
+    if (contadoreses[*id] >= MAX_LEITURAS)
+    {
+        printf("Limite de leituras atingido para este sensor!\n");
+        return 0;
+    }
+
+
     *valor = atoi(item[2]);
 
-    /* Verificar se a temperatura calculada está na gama do sensor */
+    // Verifica se a temperatura calculada está na gama do sensor
     double temperatura_convertida = converter(*valor, &sensor[*id]);
 
     if (temperatura_convertida < sensor[*id].temperatura_min ||
         temperatura_convertida > sensor[*id].temperatura_max)
     {
         printf("Valor fora da gama do sensor.\n");
-        return 0;
+        return 2;
+    }
+    else{
+        printf("%.2f\n", temperatura_convertida);
     }
 
     return 1;
