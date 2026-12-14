@@ -6,7 +6,6 @@
 // Constantes do programa
 #define TIPOS_SENSOR 10
 #define MAX_LEITURAS 20
-#define MAX_AMOSTRAS 30
 #define MAX_CAMPOS 5
 
 // ----------------------------------
@@ -33,7 +32,8 @@ struct caract_sensor sensor[TIPOS_SENSOR];
 
 int numero_sensores = 0;
 
-struct leitura registos[MAX_AMOSTRAS];
+struct leitura registos[TIPOS_SENSOR * MAX_LEITURAS]; //Guarda espaço para 200 leituras 
+                                                      //ou seja 20 leituras de cada sensor (temos espaço para 10)
 
 double temperatura[TIPOS_SENSOR][MAX_LEITURAS];
 int instante_sensor[TIPOS_SENSOR][MAX_LEITURAS];
@@ -91,7 +91,7 @@ int main(int argc, char *argv[]){ // O main passa a receber argumentos da linha 
         return 1;
     }
 
-    while (leituras_validas < MAX_LEITURAS && total < MAX_AMOSTRAS)
+    while (leituras_validas < MAX_LEITURAS)
     {
         // Lê uma linha agora apartir do ficheiro dado
         if (fgets(valores, sizeof(valores), f_leituras) == NULL){
