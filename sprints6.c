@@ -4,8 +4,8 @@
 #include <stdlib.h>
 
 #define TIPOS_SENSOR 3
-#define MAX_LEITURAS 100
-#define MAX_AMOSTRAS 10
+#define MAX_LEITURAS 10
+#define MAX_AMOSTRAS 100
 
 // Variáveis globais
 char *nome_sensor[] = {"TEMP1", "TEMP2", "TEMP3"};
