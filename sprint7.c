@@ -6,7 +6,7 @@
 // Constantes do programa
 #define TIPOS_SENSOR 3
 #define MAX_LEITURAS 20
-#define MAX_AMOSTRAS 30
+#define MAX_AMOSTRAS 60
 
 // ----------------------------------
 //             ESTRUTURAS
