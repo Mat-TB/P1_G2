@@ -28,7 +28,7 @@ struct caract_sensor
     int temperatura_max;
 };
 
-struct caract_sensor sensor[TIPOS_SENSOR];
+struct caract_sensor sensor[TIPOS_SENSOR]; //array de estruturas
 
 int numero_sensores = 0;
 
