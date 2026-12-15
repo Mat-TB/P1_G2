@@ -41,7 +41,7 @@ int contadoreses[TIPOS_SENSOR] = {0};
 char *item[TIPOS_SENSOR];
 
 // Declaração das funções 
-//neste sprint_v8_2 a nossa função leituras já não é necessária pois o programa já não vai receber valores
+//neste sprint a nossa função leituras já não é necessária pois o programa já não vai receber valores
 //dados pelo utilizador mas sim apartir de um ficheiro que já tem os dados escritos
 int ler_configuracao(void);
 int abrir_ficheiro_leituras(FILE **f_out, char *ficheiro_arg);
